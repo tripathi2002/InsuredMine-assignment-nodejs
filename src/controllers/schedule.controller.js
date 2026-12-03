@@ -17,11 +17,19 @@ exports.scheduleMessage = async (req, res) => {
       return res.status(400).json({ message: 'Invalid date or time format' });
     }
 
-    cron.schedule(
+    if (scheduledAt.getTime() <= Date.now()) {
+      return res
+        .status(400)
+        .json({ message: 'Scheduled time must be in the future' });
+    }
+
+    const task = cron.schedule(
       `${scheduledAt.getMinutes()} ${scheduledAt.getHours()} ${scheduledAt.getDate()} ${
         scheduledAt.getMonth() + 1
       } *`,
       async () => {
+        // the expression repeats every year, so run it only once
+        task.stop();
         await ScheduledMessage.create({
           message,
           scheduledAt
