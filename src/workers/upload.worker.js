@@ -1,3 +1,4 @@
+const fs = require("fs");
 const { parentPort, workerData } = require("worker_threads");
 const mongoose = require("mongoose");
 const xlsx = require("xlsx");
@@ -11,8 +12,8 @@ const Carrier = require("../models/carrier.model");
 const Policy = require("../models/policy.model");
 
 (async () => {
+  let exitCode = 0;
   try {
-    console.log("process.env.DB_CONNECTION_STRING ---> ", process.env.DB_CONNECTION_STRING);
     await mongoose.connect(process.env.DB_CONNECTION_STRING);
 
     const workbook = xlsx.readFile(workerData.filePath);
@@ -93,9 +94,16 @@ const Policy = require("../models/policy.model");
     }
 
     parentPort.postMessage({ success: true });
-    process.exit(0);
   } catch (err) {
+    exitCode = 1;
     parentPort.postMessage({ success: false, error: err.message });
-    process.exit(1);
+  } finally {
+    if (workerData && workerData.filePath) {
+      await fs.promises.unlink(workerData.filePath).catch(() => {});
+    }
+    if (mongoose.connection.readyState !== 0) {
+      await mongoose.connection.close().catch(() => {});
+    }
+    process.exit(exitCode);
   }
 })();

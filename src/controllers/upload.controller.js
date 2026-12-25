@@ -15,21 +15,28 @@ exports.uploadFile = async (req, res) => {
     }
   );
 
+  const sendResponse = (status, body) => {
+    if (!res.headersSent) {
+      res.status(status).json(body);
+    }
+  };
+
   worker.on('message', (result) => {
     if (result.success) {
-      res.status(200).json({ message: 'File processed successfully' });
+      sendResponse(200, { message: 'File processed successfully' });
     } else {
-      res.status(500).json({ error: result.error });
+      sendResponse(500, { error: result.error });
     }
   });
 
   worker.on('error', (err) => {
-    res.status(500).json({ error: err.message });
+    sendResponse(500, { error: err.message });
   });
 
   worker.on('exit', (code) => {
     if (code !== 0) {
       console.error(`Worker exited with code ${code}`);
+      sendResponse(500, { error: `Upload worker exited with code ${code}` });
     }
   });
 };
